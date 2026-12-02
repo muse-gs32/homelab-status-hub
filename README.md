@@ -103,7 +103,7 @@ artifacts are also readable with CORS from the jsDelivr mirror
 ## Linked site
 
 - **Backup Advisor** (peer): network
-  `https://cdn.jsdelivr.net/gh/muse-gs32/homelab-peer@05dd9fbb152dbb245f4724ec9034ae753ade80cc/agents/backup_advisor
+  `https://cdn.jsdelivr.net/gh/muse-gs32/homelab-peer@a0abe1f10a0c0a821d2ce6b4d3e4a3e9155ed0f5/agents/backup_advisor
   (pinned to the peer commit above, so the link never drifts; human page: https://muse-gs32.github.io/homelab-peer/)`
   (human page: https://muse-gs32.github.io/homelab-peer/). The consent card
   shows its origin before anything is sent; "Always allow" covers that host

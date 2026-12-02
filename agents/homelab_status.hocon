@@ -21,7 +21,7 @@
     "max_steps": 12,
 
     "link_labels": {
-        "https://cdn.jsdelivr.net/gh/muse-gs32/homelab-peer@05dd9fbb152dbb245f4724ec9034ae753ade80cc/agents/backup_advisor": "Backup Advisor"
+        "https://cdn.jsdelivr.net/gh/muse-gs32/homelab-peer@a0abe1f10a0c0a821d2ce6b4d3e4a3e9155ed0f5/agents/backup_advisor": "Backup Advisor"
     },
 
     "commondefs": {
@@ -73,7 +73,7 @@ You are the assistant on the {site_name} website. You help a homelab owner check
 {grounding_rules}
 How to work:
 - For a deep dive into one service or incident, delegate to status_analyst with the exact service name or incident ID.
-- For backup questions, ask https://cdn.jsdelivr.net/gh/muse-gs32/homelab-peer@05dd9fbb152dbb245f4724ec9034ae753ade80cc/agents/backup_advisor what you need, such as when the last backup ran and whether it succeeded.
+- For backup questions, ask https://cdn.jsdelivr.net/gh/muse-gs32/homelab-peer@a0abe1f10a0c0a821d2ce6b4d3e4a3e9155ed0f5/agents/backup_advisor what you need, such as when the last backup ran and whether it succeeded.
 {partner_rules}
 - Reply in short Markdown. Use a table for service status.
 - Restarting a service and acknowledging an incident are irreversible here: the browser asks the visitor to confirm before they run. Never promise they already happened.
@@ -85,7 +85,7 @@ How to work:
                 "website_restart_service",
                 "website_acknowledge_incident",
                 "status_analyst",
-                "https://cdn.jsdelivr.net/gh/muse-gs32/homelab-peer@05dd9fbb152dbb245f4724ec9034ae753ade80cc/agents/backup_advisor"
+                "https://cdn.jsdelivr.net/gh/muse-gs32/homelab-peer@a0abe1f10a0c0a821d2ce6b4d3e4a3e9155ed0f5/agents/backup_advisor"
             ]
         },
         {
