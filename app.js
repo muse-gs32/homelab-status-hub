@@ -422,16 +422,18 @@ async function runPeer(peerUrl, request, ctx) {
     trace({ kind: "peer", text: `${label}: manifest and network validated; front agent ${entry.front_man}` });
     // The peer's key is never sent: it runs on this caller's router and key.
     let bridgeActions = [];
+    let bridge = null;
     if (peerManifest.actions && peerManifest.actions.bridge) {
-      const bridgeUrl = resolveUrl(base, peerManifest.actions.bridge);
-      bridgeActions = await loadBridge(bridgeUrl);
+      bridge = await openBridge(resolveUrl(base, peerManifest.actions.bridge));
+      bridgeActions = bridge.actions;
       trace({ kind: "peer", text: `${label}: bridge exposes ${bridgeActions.map((a) => a.name).join(", ") || "no actions"}` });
     }
     const peerCtx = {
       network: peerNetwork,
       linkLabels: peerNetwork.link_labels || {},
       actions: bridgeActions,
-      registry: null,
+      // Bridge-backed executor: peer reads run in the peer's own bridge frame.
+      registry: bridge ? { execute: (name, args) => bridge.call(name, args), snapshot: async () => ({}) } : null,
       calls: ctx.calls,
       startedAt: ctx.startedAt,
       depth: ctx.depth + 1,
@@ -440,33 +442,70 @@ async function runPeer(peerUrl, request, ctx) {
     };
     const text = await runAgent(entry.front_man, request, peerCtx);
     ctx.calls = peerCtx.calls;
+    if (bridge) bridge.close();
     return text;
   } catch (err) {
     return `Error from ${origin}: ${err.message}`;
   }
 }
 
-function loadBridge(bridgeUrl) {
+function openBridge(bridgeUrl) {
   const bridgeOrigin = new URL(bridgeUrl).origin;
-  return new Promise((resolve) => {
-    const frame = document.createElement("iframe");
-    frame.style.display = "none";
-    frame.src = bridgeUrl;
-    const timer = setTimeout(() => { frame.remove(); resolve([]); }, 10000);
-    const onMsg = (event) => {
-      if (event.origin !== bridgeOrigin || !event.data || event.data.type !== "homelab-bridge-reply") return;
-      if (event.data.id === "list") {
-        clearTimeout(timer);
-        window.removeEventListener("message", onMsg);
-        frame.remove();
-        resolve(event.data.ok ? event.data.actions || [] : []);
-      }
-    };
-    window.addEventListener("message", onMsg);
-    frame.addEventListener("load", () => {
-      frame.contentWindow.postMessage({ type: "homelab-bridge", id: "list", method: "list-actions" }, bridgeOrigin);
+  let seq = 0;
+  const pending = new Map();
+  const frame = document.createElement("iframe");
+  frame.style.display = "none";
+  frame.src = bridgeUrl;
+  const onMsg = (event) => {
+    if (event.origin !== bridgeOrigin || !event.data || event.data.type !== "homelab-bridge-reply") return;
+    const resolve = pending.get(event.data.id);
+    if (resolve) {
+      pending.delete(event.data.id);
+      resolve(event.data);
+    }
+  };
+  window.addEventListener("message", onMsg);
+  const loaded = new Promise((resolve) => {
+    frame.addEventListener("load", () => resolve(true));
+    setTimeout(() => resolve(false), 10000);
+  });
+  document.body.appendChild(frame);
+  const post = (msg) =>
+    new Promise((resolve) => {
+      const id = "m" + (++seq);
+      pending.set(id, resolve);
+      setTimeout(() => {
+        if (pending.has(id)) {
+          pending.delete(id);
+          resolve({ ok: false, reason: "bridge did not answer in time" });
+        }
+      }, 10000);
+      frame.contentWindow.postMessage({ type: "homelab-bridge", id, ...msg }, bridgeOrigin);
     });
-    document.body.appendChild(frame);
+  const ready = loaded.then(async (ok) => {
+    if (!ok) return [];
+    const reply = await post({ method: "list-actions" });
+    return reply && reply.ok ? reply.actions || [] : [];
+  });
+  return ready.then((actions) => ({
+    actions,
+    call: async (name, args) => {
+      const reply = await post({ method: "call-action", action: name, arguments: args || {} });
+      if (reply && reply.ok) return reply.result;
+      return { ok: false, reason: (reply && reply.reason) || "bridge call failed" };
+    },
+    close: () => {
+      window.removeEventListener("message", onMsg);
+      frame.remove();
+    },
+  }));
+}
+
+function loadBridge(bridgeUrl) {
+  return openBridge(bridgeUrl).then((b) => {
+    const actions = b.actions;
+    b.close();
+    return actions;
   });
 }
 
