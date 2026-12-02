@@ -45,13 +45,20 @@ check((network.max_steps || 0) > 0 && (network.max_steps || 0) <= 12, "max_steps
 
 const actionNames = new Set(manifest.actions.agentTools);
 // The bridge path is relative to the manifest (which lives in agents/).
-const bridgeRel = (manifest.actions.bridge || "").replace(/^\.\//, "");
-const bridgeFs = bridgeRel.startsWith("../") ? bridgeRel.slice(3) : "agents/" + bridgeRel;
-try {
-  readFileSync(join(root, bridgeFs));
-  check(true, "manifest bridge resolves to a real file: " + bridgeFs);
-} catch {
-  check(false, "manifest bridge resolves to a real file: " + bridgeFs);
+const bridge = manifest.actions.bridge || "";
+if (/^https:\/\//.test(bridge)) {
+  // Absolute bridge URL (GitHub Pages serves .html as text/html; jsDelivr
+  // serves it as text/plain, so a bridge must not be hosted there).
+  check(bridge.startsWith("https://muse-gs32.github.io/"), "manifest bridge is an absolute https URL on this site's Pages origin: " + bridge);
+} else {
+  const bridgeRel = bridge.replace(/^\.\//, "");
+  const bridgeFs = bridgeRel.startsWith("../") ? bridgeRel.slice(3) : "agents/" + bridgeRel;
+  try {
+    readFileSync(join(root, bridgeFs));
+    check(true, "manifest bridge resolves to a real file: " + bridgeFs);
+  } catch {
+    check(false, "manifest bridge resolves to a real file: " + bridgeFs);
+  }
 }
 for (const agent of network.tools) {
   for (const tool of agent.tools) {
