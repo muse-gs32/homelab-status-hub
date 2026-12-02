@@ -54,6 +54,17 @@ export function chat(messages, tools) {
         p.ok ? `${p.provider}: ${p.indicator} — ${p.description} (updated ${p.updated_at})` : `${p.provider}: could not be read (${p.reason})`
       ).join("\n"));
     }
+    // Results from the Backup Advisor peer (via its bridge).
+    if (inner.jobs && Array.isArray(inner.jobs)) {
+      const rows = inner.jobs.map((j) => `| ${j.name} | ${j.last_run} | ${j.last_result} | ${j.next_run} |`).join("\n");
+      return text(
+        `The Backup Advisor says (demo data):\n\n| Job | Last run | Result | Next run |\n|---|---|---|---|\n${rows}\n\n${inner.failed} job(s) failed on the last run.`
+      );
+    }
+    if (inner.job && inner.job.id) {
+      const j = inner.job;
+      return text(`The Backup Advisor says: ${j.name}: last run ${j.last_run} (${j.last_result}), next ${j.next_run}, target ${j.target}, retention ${j.retention}, size ${j.size_gb} GB. ${j.detail}`);
+    }
     if (inner.receipt) {
       return text(`${inner.message} Receipt: \`${inner.receipt.receipt_id}\`.`);
     }
