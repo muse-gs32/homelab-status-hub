@@ -44,6 +44,15 @@ check(network.llm_config && typeof network.llm_config.model_name === "string", "
 check((network.max_steps || 0) > 0 && (network.max_steps || 0) <= 12, "max_steps is set (<= 12)");
 
 const actionNames = new Set(manifest.actions.agentTools);
+// The bridge path is relative to the manifest (which lives in agents/).
+const bridgeRel = (manifest.actions.bridge || "").replace(/^\.\//, "");
+const bridgeFs = bridgeRel.startsWith("../") ? bridgeRel.slice(3) : "agents/" + bridgeRel;
+try {
+  readFileSync(join(root, bridgeFs));
+  check(true, "manifest bridge resolves to a real file: " + bridgeFs);
+} catch {
+  check(false, "manifest bridge resolves to a real file: " + bridgeFs);
+}
 for (const agent of network.tools) {
   for (const tool of agent.tools) {
     const ok =
