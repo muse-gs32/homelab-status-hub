@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homelab Status Hub — an open agentic website</title>
+<meta name="description" content="A homelab / DevOps status hub that publishes an agent network (MVP Profile 0.3). Ask the assistant about services, incidents and uptime, or let another agent site call it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230f766e'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<header>
+  <h1>Homelab Status Hub</h1>
+  <p class="lede">Six services, one status board — and an assistant that answers from it. This is an <strong>open agentic website</strong> (MVP Profile 0.3): it publishes a machine-readable agent network that any browser runtime can run, and it can ask a peer site about backups.</p>
+  <p class="fine">Demo data — the services below are a fixed simulated dataset, not live measurements. The assistant says so when asked, and uses live public status APIs for genuinely live facts. Your messages and the page data the assistant reads are sent to the LLM provider you pick in AI model settings.</p>
+  <p>
+    Agent network: <code id="network-url">agents/homelab_status</code> ·
+    <a href="./agents/agent-manifest.json">agent-manifest.json</a> ·
+    <a href="./agents/homelab_status.network.json">homelab_status.network.json</a> ·
+    <a href="./agents/links.json">links.json</a> ·
+    <a href="https://github.com/muse-gs32/homelab-status-hub">source on GitHub</a>
+  </p>
+</header>
+
+<main>
+  <section id="board">
+    <h2>Status board</h2>
+    <div id="status-board"><p>Loading…</p></div>
+  </section>
+
+  <section id="assistant">
+    <h2>Ask the assistant</h2>
+    <p id="assistant-status">Starting…</p>
+    <div id="agent-app">
+      <div id="ns-msgs" aria-live="polite"></div>
+      <div id="sample-queries"></div>
+      <div class="chat-row">
+        <input id="chat-input" type="text" placeholder="Which services are down right now?" aria-label="Message the assistant">
+        <button id="chat-send">Send</button>
+      </div>
+      <details id="settings-panel">
+        <summary>⚙ AI model settings (bring your own key)</summary>
+        <p id="settings-status"></p>
+        <label>Provider
+          <select id="provider-select">
+            <option value="openai">OpenAI</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="gemini">Google Gemini (OpenAI-compatible)</option>
+            <option value="custom">Custom OpenAI-compatible endpoint</option>
+          </select>
+        </label>
+        <label>Provider URL <input id="router-url" type="url" placeholder="https://api.openai.com/v1"></label>
+        <label>Model <input id="model-name" type="text" placeholder="gpt-4o-mini"></label>
+        <label>API key <input id="api-key" type="password" autocomplete="off" placeholder="Your key — stored only in this browser"></label>
+        <p>
+          <button id="settings-save">Save and start</button>
+          <button id="settings-delete">Delete setup</button>
+        </p>
+        <p class="fine">Your key is stored in this site's own browser storage and sent only to the router above, never to a peer site. Delete the setup and close the tab when you are done.</p>
+      </details>
+      <details id="trace-panel">
+        <summary>Execution trace</summary>
+        <ul id="trace-list"></ul>
+      </details>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>How this site works</h2>
+    <ul>
+      <li><strong>Published network.</strong> <code>agents/agent-manifest.json</code> lists the <code>homelab_status</code> network, its front agent <code>homelab_assistant</code> and the resolved network file. <code>agents/links.json</code> binds the symbolic peer <code>backup_advisor</code> to the Backup Advisor site.</li>
+      <li><strong>Browser execution.</strong> The assistant runs in your browser (<code>app.js</code>). It validates the network, then calls your router with your key.</li>
+      <li><strong>Grounded tools.</strong> The assistant reads the hub through <code>website_*</code> actions (service status, incidents, live public status) and can restart a service or acknowledge an incident — only after you confirm in a dialog, with a receipt.</li>
+      <li><strong>Peer calls.</strong> Backup questions go to the Backup Advisor peer. Your browser shows a consent card naming its origin first; the peer runs here on your router and key, never receives your key, and gets no chat history and no private context.</li>
+      <li><strong>Limits.</strong> 12 steps per agent, 24 agent calls and 90 seconds per turn, at most 4 partner calls per message, nesting depth 5. Over-budget or unresolvable calls fail closed with a visible error.</li>
+    </ul>
+  </section>
+</main>
+
+<dialog id="consent-dialog">
+  <h3 id="consent-title">Contact another agent site?</h3>
+  <p>The assistant wants to ask <strong id="consent-label"></strong> at <code id="consent-origin"></code>:</p>
+  <blockquote id="consent-request"></blockquote>
+  <p class="fine">Nothing has been sent yet. The peer runs in this browser on your router and key, and never receives your key or this chat.</p>
+  <p>
+    <button id="consent-allow">Allow once</button>
+    <button id="consent-always">Always allow this site</button>
+    <button id="consent-decline">Decline</button>
+  </p>
+</dialog>
+
+<dialog id="confirm-dialog">
+  <h3>Confirm this action</h3>
+  <p><strong id="confirm-action"></strong> on <code id="confirm-origin"></code> — <span id="confirm-effect"></span></p>
+  <p id="confirm-details"></p>
+  <pre id="confirm-args"></pre>
+  <p>
+    <button id="confirm-yes">Confirm and run</button>
+    <button id="confirm-no">Cancel</button>
+  </p>
+</dialog>
+
+<footer>
+  <p>Homelab Status Hub · open agentic website (MVP Profile 0.3) · MIT licensed · <a href="https://github.com/muse-gs32/homelab-status-hub">muse-gs32/homelab-status-hub</a></p>
+</footer>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

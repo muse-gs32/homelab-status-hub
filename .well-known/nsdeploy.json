@@ -1,0 +1,18 @@
+{
+  "exports": [
+    {
+      "aliases": [
+        "homelab_status",
+        "homelab_assistant"
+      ],
+      "front_man": "homelab_assistant",
+      "network": "homelab_status",
+      "url": "homelab_status"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  },
+  "protocol": "nsdeploy-link/v1"
+}

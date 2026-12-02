@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Homelab Status Hub — action bridge</title>
+</head>
+<body>
+<p>This page is the action bridge for the Homelab Status Hub agent network. Other agent sites load it in a hidden frame to use the reads this site shares. It has no visible content.</p>
+<script type="module">
+import { createRegistry } from "../site-actions.js";
+
+const registry = createRegistry();
+const shared = registry.catalog("bridge");
+
+function originAllowed(action, origin) {
+  const origins = action.callerOrigins || [];
+  return origins.includes("*") || origins.includes(origin);
+}
+
+window.addEventListener("message", async (event) => {
+  const msg = event.data || {};
+  if (!msg || msg.type !== "homelab-bridge" || !msg.id) return;
+  const reply = (payload) => {
+    event.source.postMessage({ type: "homelab-bridge-reply", id: msg.id, ...payload }, event.origin);
+  };
+  try {
+    if (msg.method === "list-actions") {
+      reply({
+        ok: true,
+        actions: shared
+          .filter((a) => originAllowed(a, event.origin))
+          .map((a) => ({ name: a.name, description: a.description, effect: a.effect, parameters: a.parameters })),
+      });
+      return;
+    }
+    if (msg.method === "call-action") {
+      const action = shared.find((a) => a.name === msg.action);
+      if (!action) { reply({ ok: false, reason: "action not shared with callers: " + msg.action }); return; }
+      if (action.effect !== "read") { reply({ ok: false, reason: "only read actions are shared through the bridge" }); return; }
+      if (!originAllowed(action, event.origin)) { reply({ ok: false, reason: "origin not allowed for this action" }); return; }
+      const result = await registry.execute(msg.action, msg.arguments || {});
+      reply({ ok: true, result });
+      return;
+    }
+    reply({ ok: false, reason: "unknown bridge method: " + msg.method });
+  } catch (err) {
+    reply({ ok: false, reason: String((err && err.message) || err) });
+  }
+});
+
+window.parent.postMessage({ type: "homelab-bridge-ready" }, "*");
+</script>
+</body>
+</html>
