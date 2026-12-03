@@ -187,6 +187,16 @@ function activeRouter() {
   return { baseUrl, model, apiKey: s.apiKey || "" };
 }
 
+// Gemini 3 (via the OpenAI-compatible endpoint) attaches an opaque thought
+// signature to tool calls: delta.extra_content.google.thought_signature, or
+// the same field on the tool call itself. The signature must be echoed back
+// on the same function call in the next request, or the router answers
+// HTTP 400 ("Function call is missing a thought_signature in functionCall
+// parts"). It is never decoded, only round-tripped verbatim.
+function thoughtSignatureOf(extra) {
+  return extra && extra.google && typeof extra.google.thought_signature === "string" ? extra.google.thought_signature : "";
+}
+
 async function llmChat(messages, tools) {
   if (state.mock) return state.mock.chat(messages, tools, activeRouter());
   const router = activeRouter();
@@ -214,12 +224,21 @@ async function llmChat(messages, tools) {
     const j = await res.json().catch(() => null);
     const choice = j && j.choices && j.choices[0];
     if (!choice) throw new Error("Router reply was not SSE and had no choices.");
-    return { content: (choice.message && choice.message.content) || "", toolCalls: (choice.message && choice.message.tool_calls) || [] };
+    const toolCalls = (choice.message && choice.message.tool_calls) || [];
+    // A non-streamed reply can carry the signature once at message level
+    // instead of per tool call; attribute it to the first unsigned call.
+    const msgSig = thoughtSignatureOf(choice.message && choice.message.extra_content);
+    if (msgSig) {
+      const firstUnsigned = toolCalls.find((t) => !thoughtSignatureOf(t.extra_content));
+      if (firstUnsigned) firstUnsigned.extra_content = { google: { thought_signature: msgSig } };
+    }
+    return { content: (choice.message && choice.message.content) || "", toolCalls };
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let content = "";
   const toolCalls = {};
+  let pendingThoughtSignature = "";
   let buf = "";
   while (true) {
     const { done, value } = await reader.read();
@@ -237,6 +256,10 @@ async function llmChat(messages, tools) {
         const delta = j.choices && j.choices[0] && j.choices[0].delta;
         if (!delta) continue;
         if (delta.content) content += delta.content;
+        // Signature seen at delta level (ahead of the tool call it belongs
+        // to); hold it until the call's own chunks arrive.
+        const turnSig = thoughtSignatureOf(delta.extra_content);
+        if (turnSig) pendingThoughtSignature = turnSig;
         for (const tc of delta.tool_calls || []) {
           const slot = (toolCalls[tc.index] = toolCalls[tc.index] || { id: tc.id || "", type: "function", function: { name: "", arguments: "" } });
           if (tc.id) slot.id = tc.id;
@@ -244,11 +267,18 @@ async function llmChat(messages, tools) {
             if (tc.function.name) slot.function.name += tc.function.name;
             if (tc.function.arguments) slot.function.arguments += tc.function.arguments;
           }
+          const callSig = thoughtSignatureOf(tc.extra_content);
+          if (callSig) slot.extra_content = { google: { thought_signature: callSig } };
         }
       }
     }
   }
-  return { content, toolCalls: Object.values(toolCalls).filter((t) => t.function.name) };
+  const calls = Object.values(toolCalls).filter((t) => t.function.name);
+  if (pendingThoughtSignature) {
+    const firstUnsigned = calls.find((t) => !thoughtSignatureOf(t.extra_content));
+    if (firstUnsigned) firstUnsigned.extra_content = { google: { thought_signature: pendingThoughtSignature } };
+  }
+  return { content, toolCalls: calls };
 }
 
 function toolSchemas(agent, context) {
